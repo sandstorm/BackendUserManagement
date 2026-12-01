@@ -25,11 +25,18 @@ use Sandstorm\BackendUserManagement\SecondFactor\Service\SecondFactorService;
 use Sandstorm\BackendUserManagement\SecondFactor\Service\SecondFactorSessionStorageService;
 use Sandstorm\BackendUserManagement\SecondFactor\Service\TOTPService;
 
-/**
- * @Flow\Scope("singleton")
- */
 class ModuleController extends AbstractModuleController
 {
+    /**
+     * Read-only actions. All others change state and are POST only: Flow skips the CSRF check for GET requests
+     * ({@see \Neos\Flow\Security\RequestPattern\CsrfProtection::matchRequest()}), and module actions are reachable by
+     * GET - via the last URI segment ({@see \Neos\Neos\Routing\BackendModuleRoutePartHandler}) or `moduleArguments[@action]`.
+     * Without this, a forged GET could e.g. register an attacker-known TOTP secret for the victim (createAction).
+     * Same class of issue as GHSA-944w-5hjq-x6vh, whose core fix does not cover third-party modules.
+     * @var string[]
+     */
+    private const array SAFE_ACTIONS = ['index', 'new', 'newTotp', 'newWebAuthn'];
+
     /**
      * @var SecondFactorRepository
      * @Flow\Inject
@@ -91,6 +98,17 @@ class ModuleController extends AbstractModuleController
      * @var bool
      */
     protected $passwordlessLoginEnabled = false;
+
+    protected function initializeAction(): void
+    {
+        parent::initializeAction();
+        if (!in_array($this->request->getControllerActionName(), self::SAFE_ACTIONS, true)
+            && $this->request->getHttpRequest()->getMethod() !== 'POST'
+        ) {
+            $this->response->setHttpHeader('Allow', 'POST');
+            $this->throwStatus(405);
+        }
+    }
 
     /**
      * used to list all second factors of the current user

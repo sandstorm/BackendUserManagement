@@ -47,3 +47,10 @@ Feature: User management backend module
     And I open the user "jane" in the user management module
     And I click "send-reset-mail" in the user details
     Then "jane@example.com" should receive 1 mail
+
+  # CSRF (GHSA-944w-5hjq-x6vh): Flow skips the CSRF check for GET - a forged link must not change state
+  Scenario: A forged GET request cannot delete a user
+    When I log in with username "admin" and password "password"
+    And I send a forged GET request that deletes the user "jane" in the user management module
+    Then the forged request should be rejected as "Method Not Allowed"
+    And the user list should contain "jane"
