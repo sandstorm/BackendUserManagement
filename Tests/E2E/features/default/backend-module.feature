@@ -65,3 +65,20 @@ Feature: Backend module for two-factor authentication management with default se
     And I navigate to the 2FA management page
     And I remove the 2FA device with the name "Editor Test Device"
     Then There should be no 2FA device with the name "Editor Test Device"
+
+  # CSRF (GHSA-944w-5hjq-x6vh): Flow skips the CSRF check for GET - a forged link must not change state
+  Scenario: A forged GET request cannot register a 2FA device
+    When I log in with username "editor" and password "password"
+    And I send a forged GET request that registers a TOTP 2FA device with name "Attacker Device"
+    Then the forged request should be rejected as "Method Not Allowed"
+    When I navigate to the 2FA management page
+    Then There should be 0 enrolled 2FA devices
+
+  Scenario: A forged GET request cannot remove a 2FA device
+    When I log in with username "admin" and password "password"
+    And I navigate to the 2FA management page
+    And I add a new TOTP 2FA device with name "Admin Test Device"
+    And I send a forged GET request that removes the 2FA device with the name "Admin Test Device"
+    Then the forged request should be rejected as "Method Not Allowed"
+    When I navigate to the 2FA management page
+    Then There should be a 2FA device with the name "Admin Test Device"
